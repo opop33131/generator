@@ -1,0 +1,2441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f4c5c">
+  <meta name="description" content="免後端、隱私優先的國小班級正向回饋與衝突紀錄工具，資料僅存於瀏覽器 localStorage。">
+  <title>國小班級正向回饋與衝突紀錄工具</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --surface: #ffffff;
+      --surface-subtle: #f8faf8;
+      --text: #111827;
+      --text-secondary: #374151;
+      --text-muted: #52606d;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --primary: #0f4c5c;
+      --primary-hover: #0a3642;
+      --primary-soft: #e6f2f5;
+      --danger: #b91c1c;
+      --danger-hover: #991b1b;
+      --danger-soft: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+
+      /* 事件類型語意色（高對比） */
+      --cat-positive-bg: #ecfdf5;
+      --cat-positive-text: #14532d;
+      --cat-positive-border: #86efac;
+
+      --cat-conflict-bg: #fef2f2;
+      --cat-conflict-text: #7f1d1d;
+      --cat-conflict-border: #fca5a5;
+
+      --cat-routine-bg: #fffbeb;
+      --cat-routine-text: #78350f;
+      --cat-routine-border: #fcd34d;
+
+      --cat-parent-bg: #eff6ff;
+      --cat-parent-text: #1e3a8a;
+      --cat-parent-border: #93c5fd;
+
+      --cat-other-bg: #f1f5f9;
+      --cat-other-text: #1e293b;
+      --cat-other-border: #cbd5e1;
+
+      --followup-bg: #c2410c;
+      --followup-text: #ffffff;
+      --closed-bg: #e2e8f0;
+      --closed-text: #1f2937;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      color: var(--text);
+      background: var(--bg);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 3px solid #0ea5e9;
+      outline-offset: 2px;
+    }
+
+    /* Header */
+    .app-header {
+      background: var(--primary);
+      color: #ffffff;
+      padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: clamp(1.2rem, 2.5vw, 1.5rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.3;
+    }
+
+    .app-subtitle {
+      margin: 2px 0 0;
+      font-size: 0.875rem;
+      color: #dbeafe;
+    }
+
+    .privacy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    /* Main Layout */
+    .app-main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .app-main {
+        padding: 24px 20px 40px;
+        grid-template-columns: minmax(360px, 410px) minmax(0, 1fr);
+        gap: 24px;
+      }
+
+      .form-column {
+        position: sticky;
+        top: 16px;
+      }
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 18px;
+    }
+
+    @media (min-width: 600px) {
+      .card {
+        padding: 20px;
+      }
+    }
+
+    .card.is-editing {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.16), var(--shadow-md);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .editing-pill {
+      display: none;
+      align-items: center;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+    }
+
+    .card.is-editing .editing-pill {
+      display: inline-flex;
+    }
+
+    /* Mobile quick jump link */
+    .mobile-jump {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--primary-soft);
+    }
+
+    @media (min-width: 960px) {
+      .mobile-jump {
+        display: none;
+      }
+    }
+
+    /* Form Controls */
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .field-label .req {
+      color: var(--danger);
+      margin-left: 2px;
+    }
+
+    .field-hint {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .field-error {
+      display: none;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--danger);
+      margin-top: 4px;
+    }
+
+    .field-error.is-visible {
+      display: block;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 16px; /* Prevents iOS auto-zoom */
+      line-height: 1.4;
+      color: var(--text);
+      background: #ffffff;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="date"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.18);
+    }
+
+    input.is-invalid,
+    select.is-invalid,
+    textarea.is-invalid {
+      border-color: var(--danger);
+      background: #fffafa;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    /* Quick seat picker */
+    .seat-picker-toggle {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--primary);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      min-height: 30px;
+    }
+
+    .seat-picker-toggle:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .seat-picker-panel {
+      display: none;
+      margin-top: 8px;
+      padding: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .seat-picker-panel.is-open {
+      display: block;
+    }
+
+    .seat-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    @media (max-width: 400px) {
+      .seat-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .seat-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      min-height: 38px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .seat-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .seat-btn.is-selected {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .seat-picker-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .link-btn {
+      appearance: none;
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 4px 6px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Segmented Category Chips */
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .radio-chip {
+      position: relative;
+      display: inline-flex;
+      flex: 1 1 auto;
+    }
+
+    .radio-chip input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .radio-chip span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-secondary);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .radio-chip input:focus-visible + span {
+      outline: 3px solid #0ea5e9;
+      outline-offset: 2px;
+    }
+
+    .radio-chip[data-type="正向表現"] input:checked + span {
+      background: var(--cat-positive-bg);
+      color: var(--cat-positive-text);
+      border-color: #16a34a;
+      box-shadow: inset 0 0 0 1px #16a34a;
+    }
+
+    .radio-chip[data-type="衝突事件"] input:checked + span {
+      background: var(--cat-conflict-bg);
+      color: var(--cat-conflict-text);
+      border-color: #dc2626;
+      box-shadow: inset 0 0 0 1px #dc2626;
+    }
+
+    .radio-chip[data-type="作業／常規"] input:checked + span {
+      background: var(--cat-routine-bg);
+      color: var(--cat-routine-text);
+      border-color: #d97706;
+      box-shadow: inset 0 0 0 1px #d97706;
+    }
+
+    .radio-chip[data-type="親師聯繫"] input:checked + span {
+      background: var(--cat-parent-bg);
+      color: var(--cat-parent-text);
+      border-color: #2563eb;
+      box-shadow: inset 0 0 0 1px #2563eb;
+    }
+
+    .radio-chip[data-type="其他"] input:checked + span {
+      background: var(--cat-other-bg);
+      color: var(--cat-other-text);
+      border-color: #475569;
+      box-shadow: inset 0 0 0 1px #475569;
+    }
+
+    /* Status Toggle */
+    .status-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .status-option {
+      position: relative;
+      display: flex;
+    }
+
+    .status-option input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .status-option span {
+      width: 100%;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-secondary);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .status-option input:focus-visible + span {
+      outline: 3px solid #0ea5e9;
+      outline-offset: 2px;
+    }
+
+    .status-option[data-status="closed"] input:checked + span {
+      background: #ecfdf5;
+      color: #14532d;
+      border-color: #15803d;
+      box-shadow: inset 0 0 0 1px #15803d;
+    }
+
+    .status-option[data-status="followup"] input:checked + span {
+      background: var(--followup-bg);
+      color: var(--followup-text);
+      border-color: #9a3412;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid transparent;
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.05s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      flex: 1 1 180px;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: #f1f5f9;
+      border-color: #64748b;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    .btn-sm {
+      min-height: 38px;
+      padding: 6px 12px;
+      font-size: 0.875rem;
+    }
+
+    /* Right column */
+    .list-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Summary Strip */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .summary-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .stat-box.is-positive .stat-value {
+      color: var(--cat-positive-text);
+    }
+
+    .stat-box.is-conflict .stat-value {
+      color: var(--cat-conflict-text);
+    }
+
+    .stat-box.is-followup .stat-value {
+      color: #9a3412;
+    }
+
+    /* Filter & Export Panel */
+    .toolbar-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .toolbar-grid {
+        grid-template-columns: 140px 1fr auto;
+        align-items: end;
+      }
+    }
+
+    .filter-label {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .followup-filter-btn {
+      appearance: none;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .followup-filter-btn:hover {
+      background: #fff7ed;
+      border-color: #ea580c;
+    }
+
+    .followup-filter-btn[aria-pressed="true"] {
+      background: var(--followup-bg);
+      color: var(--followup-text);
+      border-color: #9a3412;
+    }
+
+    .followup-count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #ffedd5;
+      color: #9a3412;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .followup-filter-btn[aria-pressed="true"] .followup-count-pill {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+    }
+
+    .toolbar-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .filter-summary {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .export-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 100%;
+    }
+
+    @media (min-width: 600px) {
+      .export-actions {
+        width: auto;
+      }
+    }
+
+    .export-actions .btn {
+      flex: 1 1 auto;
+    }
+
+    @media (min-width: 600px) {
+      .export-actions .btn {
+        flex: 0 0 auto;
+      }
+    }
+
+    /* Records List */
+    .records-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .record-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease;
+    }
+
+    .record-card.needs-followup {
+      border-left: 5px solid var(--followup-bg);
+    }
+
+    .record-card.is-being-edited {
+      border-color: var(--primary);
+      background: #f0f9ff;
+    }
+
+    .record-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .record-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .record-datetime {
+      font-size: 0.9375rem;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      line-height: 1.3;
+    }
+
+    .badge-type[data-type="正向表現"] {
+      background: var(--cat-positive-bg);
+      color: var(--cat-positive-text);
+      border-color: var(--cat-positive-border);
+    }
+
+    .badge-type[data-type="衝突事件"] {
+      background: var(--cat-conflict-bg);
+      color: var(--cat-conflict-text);
+      border-color: var(--cat-conflict-border);
+    }
+
+    .badge-type[data-type="作業／常規"] {
+      background: var(--cat-routine-bg);
+      color: var(--cat-routine-text);
+      border-color: var(--cat-routine-border);
+    }
+
+    .badge-type[data-type="親師聯繫"] {
+      background: var(--cat-parent-bg);
+      color: var(--cat-parent-text);
+      border-color: var(--cat-parent-border);
+    }
+
+    .badge-type[data-type="其他"] {
+      background: var(--cat-other-bg);
+      color: var(--cat-other-text);
+      border-color: var(--cat-other-border);
+    }
+
+    .status-chip-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      min-height: 32px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .status-chip-btn[data-followup="true"] {
+      background: var(--followup-bg);
+      color: var(--followup-text);
+    }
+
+    .status-chip-btn[data-followup="false"] {
+      background: var(--closed-bg);
+      color: var(--closed-text);
+      border-color: var(--border);
+    }
+
+    .seat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .seat-chips-label {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .seat-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #b6d8e0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .record-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .record-section {
+      font-size: 0.96rem;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .record-section.is-action {
+      background: var(--surface-subtle);
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .record-section-label {
+      font-weight: 700;
+      color: var(--text);
+      margin-right: 4px;
+    }
+
+    .record-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    /* Empty State */
+    .empty-state {
+      background: var(--surface);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .empty-desc {
+      margin: 0 0 14px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* Storage warning */
+    .storage-alert {
+      display: none;
+      max-width: 1200px;
+      margin: 12px auto 0;
+      padding: 12px 16px;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #7f1d1d;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .storage-alert.is-visible {
+      display: block;
+    }
+
+    /* Modal (Delete Confirm) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: #ffffff;
+      border-radius: var(--radius-lg);
+      max-width: 400px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+      border: 1px solid var(--border);
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 1.125rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .modal-desc {
+      margin: 0 0 18px;
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(20px);
+      background: #111827;
+      color: #ffffff;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 1100;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.is-error {
+      background: var(--danger);
+    }
+
+    /* Footer */
+    .app-footer {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 8px 16px 28px;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Print-only elements hidden on screen */
+    .print-header,
+    .print-table-wrap,
+    .print-footer {
+      display: none;
+    }
+
+    /* =============================================
+       @media print — 黑白 A4 紀錄表樣式
+       ============================================= */
+    @page {
+      size: A4 portrait;
+      margin: 12mm 12mm 14mm;
+    }
+
+    @media print {
+      html,
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10.5pt;
+        line-height: 1.4;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      /* 隱藏互動與網頁介面 */
+      .app-header,
+      .form-column,
+      .summary-strip,
+      .toolbar-card,
+      .records-list,
+      .empty-state,
+      .app-footer,
+      .modal-backdrop,
+      .toast,
+      .storage-alert {
+        display: none !important;
+      }
+
+      .app-main {
+        display: block !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .list-column {
+        display: block !important;
+      }
+
+      /* 顯示列印專用標題與表格 */
+      .print-header {
+        display: block !important;
+        border-bottom: 2px solid #000000;
+        padding-bottom: 8px;
+        margin-bottom: 12px;
+      }
+
+      .print-title {
+        margin: 0 0 6px;
+        font-size: 16pt;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-align: center;
+        color: #000000;
+      }
+
+      .print-meta-row {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: 9.5pt;
+        color: #000000;
+      }
+
+      .print-table-wrap {
+        display: block !important;
+      }
+
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 9.5pt;
+      }
+
+      .print-table thead {
+        display: table-header-group;
+      }
+
+      .print-table th,
+      .print-table td {
+        border: 1px solid #000000;
+        padding: 6px 7px;
+        vertical-align: top;
+        text-align: left;
+        word-break: break-word;
+        white-space: pre-wrap;
+        color: #000000 !important;
+        background: #ffffff !important;
+      }
+
+      .print-table th {
+        font-weight: 700;
+        text-align: center;
+        border-bottom: 2px solid #000000;
+      }
+
+      .print-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      .print-col-date { width: 15%; }
+      .print-col-seats { width: 11%; }
+      .print-col-type { width: 12%; }
+      .print-col-desc { width: 28%; }
+      .print-col-action { width: 25%; }
+      .print-col-status { width: 9%; text-align: center !important; }
+
+      .print-cell-center {
+        text-align: center !important;
+      }
+
+      .print-empty {
+        text-align: center !important;
+        padding: 20px !important;
+      }
+
+      .print-footer {
+        display: flex !important;
+        justify-content: space-between;
+        margin-top: 18px;
+        padding-top: 8px;
+        font-size: 9.5pt;
+        color: #000000;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1 class="app-title">國小班級正向回饋與衝突紀錄工具</h1>
+        <p class="app-subtitle">只記座號、不存姓名，快速紀錄與追蹤班級大小事</p>
+      </div>
+      <div class="privacy-badge" aria-label="隱私保護說明">
+        <span>&#128274; 資料僅存本機瀏覽器，不外傳</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="storageAlert" class="storage-alert" role="alert">
+    無法存取瀏覽器 localStorage（可能處於無痕模式或儲存空間已滿）。紀錄暫時僅保存在目前頁面中，建議儘早匯出 CSV 備份。
+  </div>
+
+  <main class="app-main">
+    <!-- 左欄：新增／編輯表單 -->
+    <section class="form-column" aria-labelledby="formHeading">
+      <div id="formCard" class="card">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2 id="formHeading" class="card-title">新增紀錄</h2>
+            <span class="editing-pill">編輯模式</span>
+          </div>
+          <a href="#recordsSection" class="mobile-jump">查看列表 &#8595;</a>
+        </div>
+
+        <form id="recordForm" novalidate>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="inputDate" class="field-label">
+                <span>日期<span class="req">*</span></span>
+              </label>
+              <input type="date" id="inputDate" required>
+              <div id="errorDate" class="field-error">請選擇日期</div>
+            </div>
+
+            <div class="field">
+              <label for="inputPeriod" class="field-label">
+                <span>時間／節次<span class="req">*</span></span>
+              </label>
+              <select id="inputPeriod" required>
+                <option value="早自習">早自習</option>
+                <option value="第1節">第1節</option>
+                <option value="第2節">第2節</option>
+                <option value="第3節">第3節</option>
+                <option value="第4節">第4節</option>
+                <option value="午休">午休</option>
+                <option value="第5節">第5節</option>
+                <option value="第6節">第6節</option>
+                <option value="第7節">第7節</option>
+                <option value="放學">放學</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">
+              <label for="inputSeats">座號（只記座號，不填姓名）<span class="req">*</span></label>
+              <button type="button" id="toggleSeatPicker" class="seat-picker-toggle" aria-expanded="false" aria-controls="seatPickerPanel">
+                ＋點選座號
+              </button>
+            </div>
+            <input
+              type="text"
+              id="inputSeats"
+              inputmode="text"
+              autocomplete="off"
+              placeholder="例如：01, 05, 12（可用逗號分隔）"
+              required
+            >
+            <span class="field-hint">支援多位學生，以逗號、頓號或空白分隔；自動整理為兩位數（如 3 → 03）。</span>
+            <div id="errorSeats" class="field-error">請輸入至少一個有效座號（數字）</div>
+
+            <div id="seatPickerPanel" class="seat-picker-panel" aria-label="快速點選座號">
+              <div id="seatGrid" class="seat-grid"></div>
+              <div class="seat-picker-footer">
+                <span>點擊切換多選（01–35 號）</span>
+                <button type="button" id="clearSeatsBtn" class="link-btn">清空座號</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">
+              <span>事件類型<span class="req">*</span></span>
+            </div>
+            <div class="chip-group" role="radiogroup" aria-label="事件類型">
+              <label class="radio-chip" data-type="正向表現">
+                <input type="radio" name="eventType" value="正向表現" checked>
+                <span>正向表現</span>
+              </label>
+              <label class="radio-chip" data-type="衝突事件">
+                <input type="radio" name="eventType" value="衝突事件">
+                <span>衝突事件</span>
+              </label>
+              <label class="radio-chip" data-type="作業／常規">
+                <input type="radio" name="eventType" value="作業／常規">
+                <span>作業／常規</span>
+              </label>
+              <label class="radio-chip" data-type="親師聯繫">
+                <input type="radio" name="eventType" value="親師聯繫">
+                <span>親師聯繫</span>
+              </label>
+              <label class="radio-chip" data-type="其他">
+                <input type="radio" name="eventType" value="其他">
+                <span>其他</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inputDescription" class="field-label">
+              <span>事件描述<span class="req">*</span></span>
+            </label>
+            <textarea
+              id="inputDescription"
+              rows="3"
+              placeholder="簡短客觀記錄發生經過或正向具體行為…"
+              required
+            ></textarea>
+            <div id="errorDescription" class="field-error">請填寫事件描述</div>
+          </div>
+
+          <div class="field">
+            <label for="inputAction" class="field-label">
+              <span>處理方式與後續追蹤</span>
+            </label>
+            <textarea
+              id="inputAction"
+              rows="2"
+              placeholder="例如：現場口頭鼓勵／分別安撫並約定規則／明日晨光再觀察…"
+            ></textarea>
+
+            <div class="status-toggle" role="radiogroup" aria-label="處理狀態">
+              <label class="status-option" data-status="closed">
+                <input type="radio" name="status" value="closed" checked>
+                <span>&#10003; 已結案</span>
+              </label>
+              <label class="status-option" data-status="followup">
+                <input type="radio" name="status" value="followup">
+                <span>&#9888; 需追蹤</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" id="submitBtn" class="btn btn-primary">儲存紀錄</button>
+            <button type="button" id="cancelEditBtn" class="btn btn-secondary" hidden>取消編輯</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 右欄：統計、篩選、匯出與紀錄列表 -->
+    <section id="recordsSection" class="list-column" aria-label="紀錄列表與篩選">
+      <!-- 列印專用頁首 -->
+      <div class="print-header">
+        <h2 class="print-title">國小班級正向回饋與衝突紀錄表</h2>
+        <div class="print-meta-row">
+          <span>班級：____________　紀錄者：____________</span>
+          <span id="printFilterMeta"></span>
+        </div>
+        <div class="print-meta-row" style="margin-top:4px;">
+          <span id="printCountMeta"></span>
+          <span id="printDateMeta"></span>
+        </div>
+      </div>
+
+      <!-- 統計摘要 -->
+      <div class="summary-strip" aria-label="目前顯示紀錄統計">
+        <div class="stat-box">
+          <div class="stat-label">目前顯示</div>
+          <div id="statTotal" class="stat-value">0</div>
+        </div>
+        <div class="stat-box is-positive">
+          <div class="stat-label">正向表現</div>
+          <div id="statPositive" class="stat-value">0</div>
+        </div>
+        <div class="stat-box is-conflict">
+          <div class="stat-label">衝突事件</div>
+          <div id="statConflict" class="stat-value">0</div>
+        </div>
+        <div class="stat-box is-followup">
+          <div class="stat-label">需追蹤</div>
+          <div id="statFollowup" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <!-- 篩選與匯出工具列 -->
+      <div class="card toolbar-card">
+        <div class="toolbar-grid">
+          <div>
+            <label for="filterSeat" class="filter-label">篩選座號</label>
+            <input
+              type="text"
+              id="filterSeat"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="如 01 或 1"
+            >
+          </div>
+
+          <div>
+            <label for="filterType" class="filter-label">事件類型</label>
+            <select id="filterType">
+              <option value="all">全部類型</option>
+              <option value="正向表現">正向表現</option>
+              <option value="衝突事件">衝突事件</option>
+              <option value="作業／常規">作業／常規</option>
+              <option value="親師聯繫">親師聯繫</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="filter-label" aria-hidden="true">追蹤狀態</span>
+            <button type="button" id="filterFollowupBtn" class="followup-filter-btn" aria-pressed="false">
+              <span>僅看需追蹤</span>
+              <span id="totalFollowupPill" class="followup-count-pill">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar-footer">
+          <div class="filter-summary">
+            <span id="filterSummaryText">共 0 筆紀錄</span>
+            <button type="button" id="resetFiltersBtn" class="link-btn" hidden>清除篩選</button>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" id="copySummaryBtn" class="btn btn-secondary btn-sm">複製時間軸摘要</button>
+            <button type="button" id="exportCsvBtn" class="btn btn-secondary btn-sm">匯出 CSV</button>
+            <button type="button" id="printBtn" class="btn btn-secondary btn-sm">列印 A4</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 紀錄卡片列表（螢幕顯示） -->
+      <div id="recordsList" class="records-list" aria-live="polite"></div>
+
+      <!-- 空狀態 -->
+      <div id="emptyState" class="empty-state" hidden>
+        <p id="emptyTitle" class="empty-title">目前還沒有任何紀錄</p>
+        <p id="emptyDesc" class="empty-desc">填寫表單即可新增第一筆班級紀錄，所有資料都只存在你的瀏覽器中。</p>
+        <div id="emptyActions">
+          <button type="button" id="loadDemoBtn" class="btn btn-secondary btn-sm">載入 3 筆範例體驗</button>
+          <button type="button" id="emptyResetBtn" class="btn btn-secondary btn-sm" hidden>清除篩選條件</button>
+        </div>
+      </div>
+
+      <!-- 列印專用表格（A4 黑白） -->
+      <div class="print-table-wrap">
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th class="print-col-date">日期／節次</th>
+              <th class="print-col-seats">座號</th>
+              <th class="print-col-type">類型</th>
+              <th class="print-col-desc">事件描述</th>
+              <th class="print-col-action">處理方式與後續追蹤</th>
+              <th class="print-col-status">狀態</th>
+            </tr>
+          </thead>
+          <tbody id="printTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="print-footer">
+        <span>導師／科任簽章：__________________</span>
+        <span>學務／輔導體系備查：__________________</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    隱私說明：本工具為純前端單檔網頁，無後端伺服器、無外部追蹤與 API 連線。建議定期使用「匯出 CSV」自行備份紀錄；清除瀏覽器資料將會移除本機紀錄。
+  </footer>
+
+  <!-- 刪除確認對話框 -->
+  <div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog">
+      <h3 id="deleteModalTitle" class="modal-title">確定要刪除這筆紀錄嗎？</h3>
+      <p id="deleteModalDesc" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button type="button" id="cancelDeleteBtn" class="btn btn-secondary btn-sm">取消</button>
+        <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm">確定刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'class_feedback_conflict_logs_v1';
+      const PERIODS = [
+        '早自習',
+        '第1節',
+        '第2節',
+        '第3節',
+        '第4節',
+        '午休',
+        '第5節',
+        '第6節',
+        '第7節',
+        '放學'
+      ];
+      const PERIOD_ORDER = PERIODS.reduce((acc, label, idx) => {
+        acc[label] = idx;
+        return acc;
+      }, {});
+      const EVENT_TYPES = ['正向表現', '衝突事件', '作業／常規', '親師聯繫', '其他'];
+
+      // State
+      let records = [];
+      let editingId = null;
+      let pendingDeleteId = null;
+      let storageAvailable = true;
+      let toastTimer = null;
+
+      // DOM refs
+      const storageAlert = document.getElementById('storageAlert');
+      const formCard = document.getElementById('formCard');
+      const formHeading = document.getElementById('formHeading');
+      const recordForm = document.getElementById('recordForm');
+      const inputDate = document.getElementById('inputDate');
+      const inputPeriod = document.getElementById('inputPeriod');
+      const inputSeats = document.getElementById('inputSeats');
+      const inputDescription = document.getElementById('inputDescription');
+      const inputAction = document.getElementById('inputAction');
+      const submitBtn = document.getElementById('submitBtn');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+      const errorDate = document.getElementById('errorDate');
+      const errorSeats = document.getElementById('errorSeats');
+      const errorDescription = document.getElementById('errorDescription');
+
+      const toggleSeatPicker = document.getElementById('toggleSeatPicker');
+      const seatPickerPanel = document.getElementById('seatPickerPanel');
+      const seatGrid = document.getElementById('seatGrid');
+      const clearSeatsBtn = document.getElementById('clearSeatsBtn');
+
+      const filterSeat = document.getElementById('filterSeat');
+      const filterType = document.getElementById('filterType');
+      const filterFollowupBtn = document.getElementById('filterFollowupBtn');
+      const totalFollowupPill = document.getElementById('totalFollowupPill');
+      const filterSummaryText = document.getElementById('filterSummaryText');
+      const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+
+      const statTotal = document.getElementById('statTotal');
+      const statPositive = document.getElementById('statPositive');
+      const statConflict = document.getElementById('statConflict');
+      const statFollowup = document.getElementById('statFollowup');
+
+      const copySummaryBtn = document.getElementById('copySummaryBtn');
+      const exportCsvBtn = document.getElementById('exportCsvBtn');
+      const printBtn = document.getElementById('printBtn');
+
+      const recordsList = document.getElementById('recordsList');
+      const emptyState = document.getElementById('emptyState');
+      const emptyTitle = document.getElementById('emptyTitle');
+      const emptyDesc = document.getElementById('emptyDesc');
+      const loadDemoBtn = document.getElementById('loadDemoBtn');
+      const emptyResetBtn = document.getElementById('emptyResetBtn');
+
+      const printFilterMeta = document.getElementById('printFilterMeta');
+      const printCountMeta = document.getElementById('printCountMeta');
+      const printDateMeta = document.getElementById('printDateMeta');
+      const printTableBody = document.getElementById('printTableBody');
+
+      const deleteModal = document.getElementById('deleteModal');
+      const deleteModalDesc = document.getElementById('deleteModalDesc');
+      const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+      const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+      const toast = document.getElementById('toast');
+
+      // Helpers
+      function getTodayLocal() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      function formatNowLocal() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return y + '-' + m + '-' + day + ' ' + hh + ':' + mm;
+      }
+
+      function toHalfWidthDigits(str) {
+        return String(str || '').replace(/[０-９]/g, function (ch) {
+          return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+        });
+      }
+
+      function normalizeSeats(raw) {
+        const cleaned = toHalfWidthDigits(raw).trim();
+        if (!cleaned) return { seats: [], invalid: [] };
+
+        const tokens = cleaned.split(/[\s,，、;；/]+/).filter(Boolean);
+        const validSet = new Set();
+        const invalid = [];
+
+        tokens.forEach(function (tok) {
+          if (/^\d{1,3}$/.test(tok)) {
+            const num = parseInt(tok, 10);
+            if (num >= 1 && num <= 999) {
+              const formatted = num < 100 ? String(num).padStart(2, '0') : String(num);
+              validSet.add(formatted);
+              return;
+            }
+          }
+          invalid.push(tok);
+        });
+
+        const seats = Array.from(validSet).sort(function (a, b) {
+          return parseInt(a, 10) - parseInt(b, 10);
+        });
+
+        return { seats: seats, invalid: invalid };
+      }
+
+      function normalizeSingleSeatFilter(raw) {
+        const cleaned = toHalfWidthDigits(raw).trim();
+        if (!cleaned) return '';
+        if (/^\d{1,3}$/.test(cleaned)) {
+          const num = parseInt(cleaned, 10);
+          if (num >= 1 && num <= 999) {
+            return num < 100 ? String(num).padStart(2, '0') : String(num);
+          }
+        }
+        return cleaned;
+      }
+
+      function generateId() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return 'rec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function showToast(message, isError) {
+        if (toastTimer) clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.toggle('is-error', Boolean(isError));
+        toast.classList.add('is-visible');
+        toastTimer = setTimeout(function () {
+          toast.classList.remove('is-visible');
+        }, 2600);
+      }
+
+      function loadRecords() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter(function (item) {
+            return item && typeof item === 'object' && typeof item.id === 'string';
+          }).map(function (item) {
+            return {
+              id: item.id,
+              date: typeof item.date === 'string' ? item.date : getTodayLocal(),
+              period: PERIOD_ORDER.hasOwnProperty(item.period) ? item.period : '早自習',
+              seats: Array.isArray(item.seats) ? item.seats.map(String) : [],
+              type: EVENT_TYPES.indexOf(item.type) !== -1 ? item.type : '其他',
+              description: typeof item.description === 'string' ? item.description : '',
+              action: typeof item.action === 'string' ? item.action : '',
+              needsFollowup: Boolean(item.needsFollowup),
+              createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+              updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now()
+            };
+          });
+        } catch (err) {
+          storageAvailable = false;
+          storageAlert.classList.add('is-visible');
+          return [];
+        }
+      }
+
+      function saveRecords() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+          storageAvailable = true;
+          storageAlert.classList.remove('is-visible');
+          return true;
+        } catch (err) {
+          storageAvailable = false;
+          storageAlert.classList.add('is-visible');
+          showToast('儲存至本機失敗，請匯出 CSV 備份', true);
+          return false;
+        }
+      }
+
+      function sortRecordsDesc(list) {
+        return list.slice().sort(function (a, b) {
+          if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+          const pa = PERIOD_ORDER.hasOwnProperty(a.period) ? PERIOD_ORDER[a.period] : -1;
+          const pb = PERIOD_ORDER.hasOwnProperty(b.period) ? PERIOD_ORDER[b.period] : -1;
+          if (pa !== pb) return pb - pa;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+      }
+
+      function getFilterState() {
+        return {
+          seatRaw: filterSeat.value.trim(),
+          seatNorm: normalizeSingleSeatFilter(filterSeat.value),
+          type: filterType.value,
+          followupOnly: filterFollowupBtn.getAttribute('aria-pressed') === 'true'
+        };
+      }
+
+      function getFilteredRecords() {
+        const filters = getFilterState();
+        const filtered = records.filter(function (rec) {
+          if (filters.type !== 'all' && rec.type !== filters.type) return false;
+          if (filters.followupOnly && !rec.needsFollowup) return false;
+          if (filters.seatNorm) {
+            const matched = rec.seats.some(function (s) {
+              return s === filters.seatNorm;
+            });
+            if (!matched) return false;
+          }
+          return true;
+        });
+        return sortRecordsDesc(filtered);
+      }
+
+      function describeFilters(filters) {
+        const parts = [];
+        if (filters.seatNorm) parts.push('座號 ' + filters.seatNorm);
+        else parts.push('全部座號');
+
+        if (filters.type !== 'all') parts.push(filters.type);
+        else parts.push('全部類型');
+
+        if (filters.followupOnly) parts.push('僅需追蹤');
+        else parts.push('全部狀態');
+
+        return parts.join('｜');
+      }
+
+      function hasActiveFilters(filters) {
+        return Boolean(filters.seatRaw || filters.type !== 'all' || filters.followupOnly);
+      }
+
+      // Form helpers
+      function getSelectedRadio(name) {
+        const el = recordForm.querySelector('input[name="' + name + '"]:checked');
+        return el ? el.value : '';
+      }
+
+      function setSelectedRadio(name, value) {
+        const el = recordForm.querySelector('input[name="' + name + '"][value="' + value + '"]');
+        if (el) el.checked = true;
+      }
+
+      function clearErrors() {
+        inputDate.classList.remove('is-invalid');
+        inputSeats.classList.remove('is-invalid');
+        inputDescription.classList.remove('is-invalid');
+        errorDate.classList.remove('is-visible');
+        errorSeats.classList.remove('is-visible');
+        errorDescription.classList.remove('is-visible');
+      }
+
+      function resetFormToCreate() {
+        editingId = null;
+        formCard.classList.remove('is-editing');
+        formHeading.textContent = '新增紀錄';
+        submitBtn.textContent = '儲存紀錄';
+        cancelEditBtn.hidden = true;
+        inputDate.value = getTodayLocal();
+        inputPeriod.value = '早自習';
+        inputSeats.value = '';
+        setSelectedRadio('eventType', '正向表現');
+        inputDescription.value = '';
+        inputAction.value = '';
+        setSelectedRadio('status', 'closed');
+        clearErrors();
+        syncSeatPickerSelection();
+      }
+
+      function startEditRecord(id) {
+        const rec = records.find(function (r) { return r.id === id; });
+        if (!rec) return;
+
+        editingId = rec.id;
+        formCard.classList.add('is-editing');
+        formHeading.textContent = '編輯紀錄';
+        submitBtn.textContent = '更新紀錄';
+        cancelEditBtn.hidden = false;
+
+        inputDate.value = rec.date;
+        inputPeriod.value = rec.period;
+        inputSeats.value = rec.seats.join(', ');
+        setSelectedRadio('eventType', rec.type);
+        inputDescription.value = rec.description;
+        inputAction.value = rec.action;
+        setSelectedRadio('status', rec.needsFollowup ? 'followup' : 'closed');
+        clearErrors();
+        syncSeatPickerSelection();
+        render();
+
+        formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(function () {
+          inputDescription.focus();
+        }, 250);
+      }
+
+      // Quick Seat Picker (01–35)
+      function buildSeatPicker() {
+        const frag = document.createDocumentFragment();
+        for (let i = 1; i <= 35; i++) {
+          const seat = String(i).padStart(2, '0');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'seat-btn';
+          btn.dataset.seat = seat;
+          btn.textContent = seat;
+          btn.setAttribute('aria-pressed', 'false');
+          btn.addEventListener('click', function () {
+            toggleSeatInInput(seat);
+          });
+          frag.appendChild(btn);
+        }
+        seatGrid.appendChild(frag);
+      }
+
+      function syncSeatPickerSelection() {
+        const parsed = normalizeSeats(inputSeats.value);
+        const selected = new Set(parsed.seats);
+        const buttons = seatGrid.querySelectorAll('.seat-btn');
+        buttons.forEach(function (btn) {
+          const active = selected.has(btn.dataset.seat);
+          btn.classList.toggle('is-selected', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+
+      function toggleSeatInInput(seat) {
+        const parsed = normalizeSeats(inputSeats.value);
+        const set = new Set(parsed.seats);
+        if (set.has(seat)) {
+          set.delete(seat);
+        } else {
+          set.add(seat);
+        }
+        const sorted = Array.from(set).sort(function (a, b) {
+          return parseInt(a, 10) - parseInt(b, 10);
+        });
+        inputSeats.value = sorted.join(', ');
+        inputSeats.classList.remove('is-invalid');
+        errorSeats.classList.remove('is-visible');
+        syncSeatPickerSelection();
+      }
+
+      // Safe DOM builder helpers
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+      }
+
+      // Render
+      function render() {
+        const filters = getFilterState();
+        const filtered = getFilteredRecords();
+        const activeFilter = hasActiveFilters(filters);
+
+        const totalFollowupAll = records.reduce(function (sum, r) {
+          return sum + (r.needsFollowup ? 1 : 0);
+        }, 0);
+        totalFollowupPill.textContent = String(totalFollowupAll);
+
+        // Stats for filtered list
+        const positiveCount = filtered.filter(function (r) { return r.type === '正向表現'; }).length;
+        const conflictCount = filtered.filter(function (r) { return r.type === '衝突事件'; }).length;
+        const followupCount = filtered.filter(function (r) { return r.needsFollowup; }).length;
+
+        statTotal.textContent = String(filtered.length);
+        statPositive.textContent = String(positiveCount);
+        statConflict.textContent = String(conflictCount);
+        statFollowup.textContent = String(followupCount);
+
+        filterSummaryText.textContent = activeFilter
+          ? '顯示 ' + filtered.length + ' 筆（總計 ' + records.length + ' 筆）'
+          : '共 ' + records.length + ' 筆紀錄';
+        resetFiltersBtn.hidden = !activeFilter;
+
+        // Print metadata
+        printFilterMeta.textContent = '篩選：' + describeFilters(filters);
+        printCountMeta.textContent = '共 ' + filtered.length + ' 筆（正向 ' + positiveCount + '／衝突 ' + conflictCount + '／需追蹤 ' + followupCount + '）';
+        printDateMeta.textContent = '列印時間：' + formatNowLocal();
+
+        // Render screen cards
+        recordsList.innerHTML = '';
+        if (filtered.length === 0) {
+          emptyState.hidden = false;
+          if (records.length === 0) {
+            emptyTitle.textContent = '目前還沒有任何紀錄';
+            emptyDesc.textContent = '填寫左側（或上方）表單即可新增第一筆班級紀錄，所有資料僅儲存在你的瀏覽器中。';
+            loadDemoBtn.hidden = false;
+            emptyResetBtn.hidden = true;
+          } else {
+            emptyTitle.textContent = '沒有符合條件的紀錄';
+            emptyDesc.textContent = '請調整座號、事件類型或「僅看需追蹤」篩選條件。';
+            loadDemoBtn.hidden = true;
+            emptyResetBtn.hidden = false;
+          }
+        } else {
+          emptyState.hidden = true;
+          const frag = document.createDocumentFragment();
+          filtered.forEach(function (rec) {
+            const card = el('article', 'record-card');
+            if (rec.needsFollowup) card.classList.add('needs-followup');
+            if (editingId === rec.id) card.classList.add('is-being-edited');
+
+            // Top row
+            const top = el('div', 'record-top');
+            const meta = el('div', 'record-meta');
+            meta.appendChild(el('span', 'record-datetime', rec.date + '・' + rec.period));
+
+            const typeBadge = el('span', 'badge badge-type', rec.type);
+            typeBadge.dataset.type = rec.type;
+            meta.appendChild(typeBadge);
+
+            const statusBtn = el(
+              'button',
+              'status-chip-btn',
+              rec.needsFollowup ? '⚠ 需追蹤' : '✓ 已結案'
+            );
+            statusBtn.type = 'button';
+            statusBtn.dataset.followup = rec.needsFollowup ? 'true' : 'false';
+            statusBtn.title = '點擊切換已結案／需追蹤狀態';
+            statusBtn.setAttribute(
+              'aria-label',
+              '目前狀態：' + (rec.needsFollowup ? '需追蹤' : '已結案') + '，點擊切換'
+            );
+            statusBtn.addEventListener('click', function () {
+              rec.needsFollowup = !rec.needsFollowup;
+              rec.updatedAt = Date.now();
+              saveRecords();
+              render();
+              showToast(rec.needsFollowup ? '已標記為「需追蹤」' : '已標記為「已結案」');
+            });
+
+            top.appendChild(meta);
+            top.appendChild(statusBtn);
+            card.appendChild(top);
+
+            // Seat chips
+            const seatRow = el('div', 'seat-chips');
+            seatRow.appendChild(el('span', 'seat-chips-label', '座號：'));
+            rec.seats.forEach(function (s) {
+              seatRow.appendChild(el('span', 'seat-chip', s));
+            });
+            card.appendChild(seatRow);
+
+            // Body
+            const body = el('div', 'record-body');
+            const desc = el('div', 'record-section');
+            desc.appendChild(el('span', 'record-section-label', '事件：'));
+            desc.appendChild(document.createTextNode(rec.description));
+            body.appendChild(desc);
+
+            if (rec.action) {
+              const act = el('div', 'record-section is-action');
+              act.appendChild(el('span', 'record-section-label', '處理／追蹤：'));
+              act.appendChild(document.createTextNode(rec.action));
+              body.appendChild(act);
+            }
+            card.appendChild(body);
+
+            // Actions
+            const actions = el('div', 'record-actions');
+            const editBtn = el('button', 'btn btn-secondary btn-sm', '編輯');
+            editBtn.type = 'button';
+            editBtn.addEventListener('click', function () {
+              startEditRecord(rec.id);
+            });
+
+            const deleteBtn = el('button', 'btn btn-secondary btn-sm', '刪除');
+            deleteBtn.type = 'button';
+            deleteBtn.style.color = '#b91c1c';
+            deleteBtn.style.borderColor = '#fca5a5';
+            deleteBtn.addEventListener('click', function () {
+              openDeleteModal(rec);
+            });
+
+            actions.appendChild(editBtn);
+            actions.appendChild(deleteBtn);
+            card.appendChild(actions);
+
+            frag.appendChild(card);
+          });
+          recordsList.appendChild(frag);
+        }
+
+        // Render print table
+        printTableBody.innerHTML = '';
+        if (filtered.length === 0) {
+          const tr = document.createElement('tr');
+          const td = el('td', 'print-empty', '目前篩選條件下無紀錄資料。');
+          td.colSpan = 6;
+          tr.appendChild(td);
+          printTableBody.appendChild(tr);
+        } else {
+          const pFrag = document.createDocumentFragment();
+          filtered.forEach(function (rec) {
+            const tr = document.createElement('tr');
+            tr.appendChild(el('td', 'print-cell-center', rec.date + '\n' + rec.period));
+            tr.appendChild(el('td', 'print-cell-center', rec.seats.join(', ')));
+            tr.appendChild(el('td', 'print-cell-center', rec.type));
+            tr.appendChild(el('td', '', rec.description));
+            tr.appendChild(el('td', '', rec.action || '—'));
+            tr.appendChild(el('td', 'print-cell-center', rec.needsFollowup ? '需追蹤' : '已結案'));
+            pFrag.appendChild(tr);
+          });
+          printTableBody.appendChild(pFrag);
+        }
+      }
+
+      // Delete modal
+      function openDeleteModal(rec) {
+        pendingDeleteId = rec.id;
+        const preview = rec.description.length > 42
+          ? rec.description.slice(0, 42) + '…'
+          : rec.description;
+        deleteModalDesc.textContent =
+          rec.date + ' ' + rec.period + '｜座號 ' + rec.seats.join(', ') + '｜' + rec.type + '\n' + preview;
+        deleteModal.classList.add('is-open');
+        cancelDeleteBtn.focus();
+      }
+
+      function closeDeleteModal() {
+        pendingDeleteId = null;
+        deleteModal.classList.remove('is-open');
+      }
+
+      function confirmDelete() {
+        if (!pendingDeleteId) return;
+        const deletedId = pendingDeleteId;
+        records = records.filter(function (r) { return r.id !== deletedId; });
+        if (editingId === deletedId) {
+          resetFormToCreate();
+        }
+        saveRecords();
+        closeDeleteModal();
+        render();
+        showToast('已刪除紀錄');
+      }
+
+      // Export: Copy Timeline Summary
+      function buildTimelineSummary(filtered, filters) {
+        const lines = [];
+        lines.push('【國小班級紀錄時間軸摘要】');
+        lines.push('篩選條件：' + describeFilters(filters) + '（共 ' + filtered.length + ' 筆）');
+        lines.push('整理時間：' + formatNowLocal());
+
+        let lastDate = '';
+        filtered.forEach(function (rec) {
+          if (rec.date !== lastDate) {
+            lines.push('');
+            lines.push('■ ' + rec.date);
+            lastDate = rec.date;
+          }
+          const statusLabel = rec.needsFollowup ? '需追蹤' : '已結案';
+          lines.push('• [' + rec.period + '] ' + rec.type + '｜座號 ' + rec.seats.join(', ') + '｜[' + statusLabel + ']');
+          lines.push('  事件：' + rec.description.replace(/\n+/g, ' '));
+          if (rec.action) {
+            lines.push('  處理：' + rec.action.replace(/\n+/g, ' '));
+          }
+        });
+
+        return lines.join('\n');
+      }
+
+      function fallbackCopyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function copyTimelineSummary() {
+        const filters = getFilterState();
+        const filtered = getFilteredRecords();
+        if (filtered.length === 0) {
+          showToast('目前沒有可複製的紀錄', true);
+          return;
+        }
+        const text = buildTimelineSummary(filtered, filters);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast('已複製 ' + filtered.length + ' 筆時間軸摘要');
+          }).catch(function () {
+            if (fallbackCopyText(text)) {
+              showToast('已複製 ' + filtered.length + ' 筆時間軸摘要');
+            } else {
+              showToast('複製失敗，請改用「匯出 CSV」', true);
+            }
+          });
+        } else if (fallbackCopyText(text)) {
+          showToast('已複製 ' + filtered.length + ' 筆時間軸摘要');
+        } else {
+          showToast('此瀏覽器不支援自動複製，請改用「匯出 CSV」', true);
+        }
+      }
+
+      // Export: CSV (UTF-8 BOM)
+      function csvEscape(val) {
+        const s = String(val === null || val === undefined ? '' : val);
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+
+      function exportCsv() {
+        const filtered = getFilteredRecords();
+        if (filtered.length === 0) {
+          showToast('目前沒有可匯出的紀錄', true);
+          return;
+        }
+
+        const header = ['日期', '節次', '座號', '事件類型', '事件描述', '處理方式與後續追蹤', '狀態', '建立時間'];
+        const rows = [header.map(csvEscape).join(',')];
+
+        filtered.forEach(function (rec) {
+          const created = new Date(rec.createdAt || Date.now());
+          const createdStr =
+            created.getFullYear() + '-' +
+            String(created.getMonth() + 1).padStart(2, '0') + '-' +
+            String(created.getDate()).padStart(2, '0') + ' ' +
+            String(created.getHours()).padStart(2, '0') + ':' +
+            String(created.getMinutes()).padStart(2, '0');
+
+          const row = [
+            rec.date,
+            rec.period,
+            rec.seats.join(', '),
+            rec.type,
+            rec.description,
+            rec.action,
+            rec.needsFollowup ? '需追蹤' : '已結案',
+            createdStr
+          ];
+          rows.push(row.map(csvEscape).join(','));
+        });
+
+        const bom = '\uFEFF';
+        const csvContent = bom + rows.join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '班級紀錄_' + getTodayLocal() + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        showToast('已匯出 ' + filtered.length + ' 筆 CSV 檔案');
+      }
+
+      // Optional demo data (only loaded when user clicks button)
+      function loadDemoRecords() {
+        const today = getTodayLocal();
+        const now = Date.now();
+        const demos = [
+          {
+            id: generateId(),
+            date: today,
+            period: '第3節',
+            seats: ['03', '08'],
+            type: '衝突事件',
+            description: '下課排隊借球時發生言語爭執並有輕微推擠，雙方情緒激動。',
+            action: '先分開至走廊冷靜，引導各自說出需求並練習輪流規則；明日晨光再觀察互動情形。',
+            needsFollowup: true,
+            createdAt: now - 3000,
+            updatedAt: now - 3000
+          },
+          {
+            id: generateId(),
+            date: today,
+            period: '第2節',
+            seats: ['12', '19'],
+            type: '正向表現',
+            description: '主動協助整理自然課器材，並耐心教導同組同學完成實驗紀錄表。',
+            action: '於課堂中公開具體表揚，並記正向表現點數一次。',
+            needsFollowup: false,
+            createdAt: now - 6000,
+            updatedAt: now - 6000
+          },
+          {
+            id: generateId(),
+            date: today,
+            period: '早自習',
+            seats: ['05'],
+            type: '作業／常規',
+            description: '數學習作未帶，表示昨天忘在書桌未放進書包。',
+            action: '提醒明日補交並於聯絡簿註記，請家長協助確認書包整理。',
+            needsFollowup: true,
+            createdAt: now - 9000,
+            updatedAt: now - 9000
+          }
+        ];
+        records = demos.concat(records);
+        saveRecords();
+        render();
+        showToast('已載入 3 筆範例紀錄（可隨時編輯或刪除）');
+      }
+
+      // Event Listeners
+      recordForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearErrors();
+
+        const dateVal = inputDate.value.trim();
+        const periodVal = inputPeriod.value;
+        const parsedSeats = normalizeSeats(inputSeats.value);
+        const typeVal = getSelectedRadio('eventType') || '其他';
+        const descVal = inputDescription.value.trim();
+        const actionVal = inputAction.value.trim();
+        const needsFollowup = getSelectedRadio('status') === 'followup';
+
+        let hasError = false;
+
+        if (!dateVal) {
+          inputDate.classList.add('is-invalid');
+          errorDate.classList.add('is-visible');
+          hasError = true;
+        }
+
+        if (parsedSeats.seats.length === 0 || parsedSeats.invalid.length > 0) {
+          inputSeats.classList.add('is-invalid');
+          errorSeats.textContent = parsedSeats.invalid.length > 0
+            ? '座號格式有誤（請只輸入數字，如 01, 02）：' + parsedSeats.invalid.join('、')
+            : '請輸入至少一個有效座號（數字）';
+          errorSeats.classList.add('is-visible');
+          hasError = true;
+        }
+
+        if (!descVal) {
+          inputDescription.classList.add('is-invalid');
+          errorDescription.classList.add('is-visible');
+          hasError = true;
+        }
+
+        if (hasError) {
+          const firstInvalid = recordForm.querySelector('.is-invalid');
+          if (firstInvalid) firstInvalid.focus();
+          return;
+        }
+
+        const now = Date.now();
+        if (editingId) {
+          const target = records.find(function (r) { return r.id === editingId; });
+          if (target) {
+            target.date = dateVal;
+            target.period = periodVal;
+            target.seats = parsedSeats.seats;
+            target.type = typeVal;
+            target.description = descVal;
+            target.action = actionVal;
+            target.needsFollowup = needsFollowup;
+            target.updatedAt = now;
+          }
+          saveRecords();
+          resetFormToCreate();
+          render();
+          showToast('紀錄已更新');
+        } else {
+          records.push({
+            id: generateId(),
+            date: dateVal,
+            period: periodVal,
+            seats: parsedSeats.seats,
+            type: typeVal,
+            description: descVal,
+            action: actionVal,
+            needsFollowup: needsFollowup,
+            createdAt: now,
+            updatedAt: now
+          });
+          saveRecords();
+          // Keep date & period convenient for rapid multi-entry, clear text fields
+          inputSeats.value = '';
+          inputDescription.value = '';
+          inputAction.value = '';
+          setSelectedRadio('status', 'closed');
+          syncSeatPickerSelection();
+          render();
+          showToast('已新增紀錄');
+        }
+      });
+
+      cancelEditBtn.addEventListener('click', function () {
+        resetFormToCreate();
+        render();
+      });
+
+      inputDate.addEventListener('change', function () {
+        if (inputDate.classList.contains('is-invalid')) {
+          inputDate.classList.remove('is-invalid');
+          errorDate.classList.remove('is-visible');
+        }
+      });
+
+      inputSeats.addEventListener('input', function () {
+        syncSeatPickerSelection();
+        if (inputSeats.classList.contains('is-invalid')) {
+          inputSeats.classList.remove('is-invalid');
+          errorSeats.classList.remove('is-visible');
+        }
+      });
+
+      inputDescription.addEventListener('input', function () {
+        if (inputDescription.classList.contains('is-invalid')) {
+          inputDescription.classList.remove('is-invalid');
+          errorDescription.classList.remove('is-visible');
+        }
+      });
+
+      toggleSeatPicker.addEventListener('click', function () {
+        const isOpen = seatPickerPanel.classList.toggle('is-open');
+        toggleSeatPicker.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        toggleSeatPicker.textContent = isOpen ? '－收合座號' : '＋點選座號';
+        if (isOpen) syncSeatPickerSelection();
+      });
+
+      clearSeatsBtn.addEventListener('click', function () {
+        inputSeats.value = '';
+        syncSeatPickerSelection();
+        inputSeats.focus();
+      });
+
+      filterSeat.addEventListener('input', render);
+      filterType.addEventListener('change', render);
+      filterFollowupBtn.addEventListener('click', function () {
+        const pressed = filterFollowupBtn.getAttribute('aria-pressed') === 'true';
+        filterFollowupBtn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+        render();
+      });
+
+      function clearAllFilters() {
+        filterSeat.value = '';
+        filterType.value = 'all';
+        filterFollowupBtn.setAttribute('aria-pressed', 'false');
+        render();
+      }
+
+      resetFiltersBtn.addEventListener('click', clearAllFilters);
+      emptyResetBtn.addEventListener('click', clearAllFilters);
+      loadDemoBtn.addEventListener('click', loadDemoRecords);
+
+      copySummaryBtn.addEventListener('click', copyTimelineSummary);
+      exportCsvBtn.addEventListener('click', exportCsv);
+      printBtn.addEventListener('click', function () {
+        window.print();
+      });
+
+      cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+      confirmDeleteBtn.addEventListener('click', confirmDelete);
+      deleteModal.addEventListener('click', function (e) {
+        if (e.target === deleteModal) closeDeleteModal();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (deleteModal.classList.contains('is-open')) {
+            closeDeleteModal();
+          } else if (editingId) {
+            resetFormToCreate();
+            render();
+          }
+        }
+      });
+
+      // Init
+      buildSeatPicker();
+      inputDate.value = getTodayLocal();
+      records = loadRecords();
+      render();
+    })();
+  </script>
+</body>
+</html>
